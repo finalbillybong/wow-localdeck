@@ -7,6 +7,8 @@ with **cooldown lights** on Linux.
 - Every key lights up in its spell's colour, goes **rainbow while on cooldown**, and flashes when it's ready again.
 - Cooldowns come from the game itself (talents and patches included), and casts are confirmed through
   WoW's combat log, so a failed cast (out of range, no mana) doesn't light the key.
+- Press a key again to cancel a targeting circle or turn tracking (Find Minerals…) off; ground spells
+  like a sleeping bag drop straight at your mouse pointer.
 - Everything is set up from an in-game settings page — light styles, per-key colours, keycap printing.
 - **Print keycaps**: one button makes an A4 PDF of your bar's icons, sized for your keycaps.
 - The PC app sleeps until WoW starts and lets the deck go dark when you quit.
@@ -230,6 +232,8 @@ journalctl --user -u localdeck -f
 | Keys light up but nothing casts | The app log should show `row 1 key 1 -> CTRL+ALT+SHIFT+F1 down` for each press. If it does, check nothing else on your desktop uses Ctrl+Alt+Shift combos. |
 | Lights don't match the bar | `/reload` — the app only sees the bar when WoW saves it. |
 | A cooldown is wrong | Cast the spell once and `/reload`; or add it to `[cooldown_override]`. |
+| A ground spell says "out of range" | It drops where your mouse points: keep the pointer on the ground near you, not over the UI. Or turn off **Ground spells at the mouse pointer**. |
+| A key's light stays on cooldown after a cast that didn't happen | It goes back to ready when the combat log catches up (up to a minute). Pressing the key again clears it straight away. |
 | Key icon missing on the keycap sheet | Wowhead doesn't know every spell (new or client-specific ones). |
 
 ---
