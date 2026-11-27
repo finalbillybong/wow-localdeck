@@ -149,6 +149,8 @@ Open the settings with **`/ld`**, from **Options → AddOns → LocalDeck**, or 
 - **Show bar**: hide the bar once it's set up — the deck keys keep working.
 - **Lock position**, **Show empty slots**, **Bar scale**, **Reset position**, **Clear all slots**.
 - **Combat log for deck lights**: lets the app see which casts really happened, including ones from your keyboard.
+- **Press again to cancel**: a second press of the same deck key cancels its targeting circle, or turns tracking such as Find Minerals back off. This works out of combat only.
+- **Ground spells at the mouse pointer**: anything that asks you to click the ground, such as a sleeping bag, goes straight to where your mouse is pointing. The addon learns which ones need this the first time you use each one.
 - **Keycaps**: set the **icon size** in mm and press **Print keycaps**. The app makes
   `~/Documents/LocalDeck/keycaps-<character>.pdf` (A4, 300 dpi, with cut marks and a 50 mm ruler to check
   the print scale) and opens it.
@@ -193,6 +195,10 @@ When you press a deck key the key lights straight away. If the combat log is on,
 cast to appear in it: a cast that never shows up (out of range, interrupted, no mana) puts the light back.
 WoW writes the combat log in batches — sometimes 30–60 s apart — so a failed cast can stay lit until the
 next batch. Casts from your keyboard or other bars light the deck key too.
+
+If you press the same key again before the combat log confirms the first press, the app treats it as a
+cancel (see **Press again to cancel**), and the light goes back to ready straight away. If the cast did happen,
+the light turns back on when the combat log catches up.
 
 ---
 

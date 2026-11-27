@@ -348,8 +348,8 @@ class Lights:
         cache = _load_cd_cache()
         new = {}
         for idx, slot in slots.items():
-            if not isinstance(idx, int) or not 1 <= idx <= NKEYS:
-                continue
+            if not isinstance(idx, int) or not 1 <= idx <= NKEYS or not isinstance(slot, dict):
+                continue          # empty keys mid-bar are saved as nil
             name = slot.get("name") or "?"
             # best source first: your override, the cooldown WoW actually ran
             # (talents/gear), the game's own base cooldown, then Wowhead
@@ -368,9 +368,9 @@ class Lights:
                         "logname": logname.lower() if isinstance(logname, str) else None,
                         "src": src if cd is not None else "-"}
         with self.lock:
-            self.slots = new
             # keep running timers only where the key still holds the same thing
             same = {k for k in new if k in self.slots and self.slots[k]["name"] == new[k]["name"]}
+            self.slots = new
             self.until = {k: v for k, v in self.until.items() if k in same}
             self.pending = {k: v for k, v in self.pending.items() if k in same}
             self.warned &= same
@@ -454,8 +454,23 @@ class Lights:
             s = self.slots.get(k)
             if not s or s["cd"] <= GCD:
                 return
-            if self.until.get(k, 0) > time.monotonic():
+            if k in self.pending:
+                # pressed again before the combat log confirmed the first one: that's the
+                # addon's "press again to cancel" (targeting circle). Back to ready; if the
+                # cast did happen after all, the combat log starts the timer when it shows up.
+                del self.pending[k]
+                self.until.pop(k, None)
+                self.warned.discard(k)
+                self.deck.send(self._ready_cmd(k))
+                cancelled = s["name"]
+            elif self.until.get(k, 0) > time.monotonic():
                 return   # already cooling: key still goes to the game, timer not restarted
+            else:
+                cancelled = None
+        if cancelled:
+            log(f"  pressed again - {cancelled} cancelled, light back to ready")
+            return
+        with self.lock:
             self._start(k, time.monotonic() + s["cd"])
             if self.clog.live() and s.get("logname"):
                 self.pending[k] = time.time()          # confirmed or refuted once the log gets past this
@@ -515,6 +530,7 @@ class Lights:
                 try:
                     self.load_layout()
                 except Exception as e:
+                    self.src_mtime = None     # try again next time round
                     log(f"  (layout reload failed: {e})")
 
 

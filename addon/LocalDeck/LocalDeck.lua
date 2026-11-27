@@ -152,15 +152,34 @@ local function ApplyAttributes(b)
     if InCombatLockdown() then pendingCombat = true; return end
     local slot = LocalDeckCharDB.slots[b.index]
     b:SetAttribute("type", nil); SetType(b, nil); b:SetAttribute("spell", nil)
-    b:SetAttribute("item", nil); b:SetAttribute("macro", nil)
+    b:SetAttribute("item", nil); b:SetAttribute("macro", nil); b:SetAttribute("macrotext", nil)
     if slot then
-        if slot.kind == "spell" then
+        if slot.ground and LocalDeckDB.atCursor ~= false and (slot.kind == "spell" or slot.kind == "item") then
+            -- ground-targeted: drop it where the mouse points, no extra click
+            SetType(b, "macro")
+            b:SetAttribute("macrotext", slot.kind == "spell" and ("/cast [@cursor] " .. (slot.name or slot.id))
+                or ("/use [@cursor] item:" .. slot.id))
+        elseif slot.kind == "spell" then
             SetType(b, "spell"); b:SetAttribute("spell", slot.name or slot.id)
         elseif slot.kind == "item" then
             SetType(b, "item"); b:SetAttribute("item", "item:" .. slot.id)
         elseif slot.kind == "macro" then
             SetType(b, "macro"); b:SetAttribute("macro", slot.name)
         end
+    end
+end
+
+-- Press the same deck key again to undo it (out of combat): cancels its targeting circle,
+-- or turns tracking (Find Minerals, Find Herbs...) back off.
+local lastTargeter
+
+local function UndoFor(b)
+    if LocalDeckDB.pressAgain == false then return end
+    if SpellIsTargeting() and lastTargeter == b.index then return "/stopspelltarget" end
+    local slot = LocalDeckCharDB.slots[b.index]
+    if slot and slot.kind == "spell" and GetTrackingTexture and CancelTrackingBuff then
+        local tex = GetTrackingTexture()
+        if tex and tex == slot.icon then return "tracking" end
     end
 end
 
@@ -280,18 +299,49 @@ local function CreateButton(i)
     b:SetPushedTexture("Interface\\Buttons\\UI-Quickslot-Depress")
 
     -- Dropping something on the button by clicking it (instead of drag-release)
-    b:SetScript("PreClick", function(self, _, down)
+    b:SetScript("PreClick", function(self, button, down)
         if InCombatLockdown() then return end
         if down and GetCursorInfo() then
             self.placing = true
             PlaceFromCursor(self)
         end
-        if self.placing then SetType(self, nil) end  -- don't cast while placing
+        if self.placing then SetType(self, nil); return end  -- don't cast while placing
+        if button ~= DECK_CLICK then return end
+        if down then
+            self.undo = UndoFor(self)
+            if self.undo == "tracking" then CancelTrackingBuff() end
+        end
+        if self.undo == "tracking" then
+            SetType(self, nil)
+        elseif self.undo then
+            SetType(self, "macro"); self:SetAttribute("macro", nil); self:SetAttribute("macrotext", self.undo)
+        end
     end)
-    b:SetScript("PostClick", function(self, _, down)
-        if self.placing and not down then
+    b:SetScript("PostClick", function(self, button, down)
+        if down then return end
+        if self.placing then
             self.placing = nil
             ApplyAttributes(self)
+            return
+        end
+        if button ~= DECK_CLICK then return end
+        if self.undo then
+            self.undo = nil
+            lastTargeter = nil
+            ApplyAttributes(self)
+        elseif SpellIsTargeting() then
+            lastTargeter = self.index
+            -- it wants a ground click: from now on put it straight at the mouse pointer
+            local slot = LocalDeckCharDB.slots[self.index]
+            if slot and not slot.ground and LocalDeckDB.atCursor ~= false and not InCombatLockdown()
+                and (slot.kind == "spell" or slot.kind == "item") then
+                slot.ground = true
+                ApplyAttributes(self)
+                Print((slot.name or "that") .. " will now drop where your mouse is pointing - "
+                    .. "press the key again to cancel this one")
+            end
+        else
+            lastTargeter = nil
         end
     end)
     b:SetScript("OnReceiveDrag", PlaceFromCursor)
@@ -511,10 +561,28 @@ local function CreatePanel()
         function(v) LocalDeckDB.combatLog = v; if v then ApplyCombatLog() elseif LoggingCombat then LoggingCombat(false) end end)
     clog:SetPoint("TOPLEFT", empty.sub, "BOTTOMLEFT", -30, -10)
 
+    local again = Checkbox(panel, "Press again to cancel",
+        "Pressing a deck key a second time cancels its targeting circle, or turns tracking "
+        .. "(Find Minerals, Find Herbs...) back off. Out of combat only.",
+        function() return LocalDeckDB.pressAgain ~= false end,
+        function(v) LocalDeckDB.pressAgain = v end)
+    again:SetPoint("TOPLEFT", clog.sub, "BOTTOMLEFT", -30, -10)
+
+    local cursor = Checkbox(panel, "Ground spells at the mouse pointer",
+        "Things that ask you to click the ground (a sleeping bag, Flare...) drop straight where your "
+        .. "mouse is pointing - keep it on the ground near you. Learned the first time you use each one.",
+        function() return LocalDeckDB.atCursor ~= false end,
+        function(v)
+            if not NotInCombat() then return end
+            LocalDeckDB.atCursor = v
+            for _, b in ipairs(buttons) do ApplyAttributes(b) end
+        end)
+    cursor:SetPoint("TOPLEFT", again.sub, "BOTTOMLEFT", -30, -10)
+
     local scale = Slider(panel, "Bar scale", 0.5, 2.5, 0.05,
         function() return LocalDeckDB.scale end,
         function(v) if InCombatLockdown() then return end SetScale(v) end)
-    scale:SetPoint("TOPLEFT", clog.sub, "BOTTOMLEFT", -26, -20)
+    scale:SetPoint("TOPLEFT", cursor.sub, "BOTTOMLEFT", -26, -20)
 
     local reset = Button(panel, "Reset position", 140, ResetPosition)
     reset:SetPoint("TOPLEFT", scale, "BOTTOMLEFT", -2, -16)
