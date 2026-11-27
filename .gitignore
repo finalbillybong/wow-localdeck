@@ -8,3 +8,6 @@ firmware/.pio/
 firmware/.vscode/
 __pycache__/
 *.pyc
+# ...except the bundled LocalDeck firmware that install.sh flashes
+!firmware/prebuilt/*.bin
+!firmware/prebuilt/*.sha256

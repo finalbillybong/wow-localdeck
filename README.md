@@ -62,83 +62,72 @@ Keys are numbered left to right, top to bottom, and sent as:
 
 ## Requirements
 
-- A LocalBytes LocalDeck (ESP32-C3 version) and a USB-C data cable.
-- Linux. Built on Fedora with KDE Plasma (Wayland); WoW via Battle.net under Proton/Wine. Anything with
-  systemd should work.
-- Python 3.11+ with **pyserial**, **python-evdev** and **Pillow**.
-- [PlatformIO](https://platformio.org/) to build and flash the firmware (once).
+- A LocalBytes LocalDeck (ESP32-C3 version) and a USB-C **data** cable.
+- Linux with systemd. Built on Fedora with KDE Plasma (Wayland); WoW via Battle.net under Proton/Wine.
+- Python 3.11+. The installer fetches what else it needs (pyserial, python-evdev, Pillow, esptool).
 - WoW: built and tested on a Classic-era client. For another game version, change `## Interface:` in
   `addon/LocalDeck/LocalDeck.toc` to your client's number (in game: `/dump select(4, GetBuildInfo())`).
 
 ---
 
-## Setup
+## Install
 
-### 1. Permissions
-
-```bash
-sudo usermod -aG dialout $USER          # the deck's USB serial port
-```
-
-The app also needs to write to `/dev/uinput` to send key presses. Many desktops already allow this
-for the logged-in user (`ls -l /dev/uinput` shows a `+`, or `getfacl /dev/uinput` lists you). If not:
+Plug the deck in, then:
 
 ```bash
-echo 'KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"' \
-  | sudo tee /etc/udev/rules.d/60-localdeck-uinput.rules
-sudo udevadm control --reload && sudo udevadm trigger
-```
-
-Log out and back in afterwards.
-
-### 2. Back up the stock firmware
-
-The custom firmware replaces LocalBytes' ESPHome firmware. Keep a full copy so you can go back:
-
-```bash
-pip install esptool            # or: pipx install esptool
-esptool --chip esp32c3 --port /dev/ttyACM0 read-flash 0 0x400000 localdeck-stock.bin
-```
-
-> ⚠️ The backup contains your Wi-Fi name and password if the deck was ever set up on Wi-Fi.
-> Keep it private — don't commit or share it.
-
-To restore it later: `esptool --chip esp32c3 --port /dev/ttyACM0 write-flash 0 localdeck-stock.bin`
-
-### 3. Flash the LocalDeck firmware
-
-```bash
-pip install platformio         # or: pipx install platformio
-cd firmware
-pio run -e localdeck -t upload
-```
-
-The deck plays a rainbow sweep across the keys when the new firmware boots, then goes dark until the app
-connects.
-
-### 4. Install the app and the addon
-
-```bash
+git clone https://github.com/finalbillybong/wow-localdeck.git
+cd wow-localdeck
 ./install.sh
 ```
 
-This:
+The installer asks before doing anything big, and walks through five steps:
 
-- copies the app to `~/.local/share/localdeck/`;
-- creates `~/.config/localdeck/localdeck.toml` (your existing one is kept);
-- installs and starts the `localdeck` systemd user service;
-- copies the addon into WoW's `Interface/AddOns/`.
+1. **System packages**: installs pyserial, python-evdev and Pillow with your package manager
+   (dnf, apt, pacman or zypper) if they're missing.
+2. **Permissions**: adds you to the group that owns USB serial ports (`dialout`, or `uucp` on Arch), and
+   adds a udev rule for `/dev/uinput` if you can't already use it. Both need `sudo`; log out and back in
+   afterwards if it says so.
+3. **Deck firmware**: checks what the deck is running.
+   - **Stock firmware**: backs up the whole 4 MB flash to `~/LocalDeck-backup/` first, then flashes the
+     LocalDeck firmware. If the backup fails, nothing is flashed.
+   - **Older LocalDeck firmware**: offers to update it.
+   - **Current**: leaves it alone.
+4. **Companion app**: installs it to `~/.local/share/localdeck/`, creates `~/.config/localdeck/localdeck.toml`
+   (an existing one is kept) and sets up the `localdeck` systemd user service.
+5. **WoW addon**: finds World of Warcraft in the usual Wine, Proton, Lutris and Steam places and copies the
+   addon into `Interface/AddOns/`.
 
-It finds World of Warcraft in the usual Wine, Proton, Lutris and Steam places. If it can't, or you have
-several installs, pass the game-flavour folder:
+Options:
+
+| Option | Does |
+|---|---|
+| `--wow "PATH"` | use this WoW game-flavour folder, e.g. `".../World of Warcraft/_classic_era_"` |
+| `--no-flash` | leave the deck's firmware alone |
+| `--flash` | flash the firmware even if it's already current |
+| `--yes` | accept the default answer to every question |
+
+Run `./install.sh` again after `git pull` to update; it keeps your settings.
+
+> ⚠️ The firmware backup contains your Wi-Fi name and password if the deck was ever set up on Wi-Fi.
+> Keep it private; don't commit or share it.
+
+### Going back to the stock firmware
 
 ```bash
-./install.sh "$HOME/Games/battlenet/drive_c/Program Files (x86)/World of Warcraft/_classic_era_"
+~/.local/share/localdeck/esptool-venv/bin/esptool --chip esp32c3 \
+  --port /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*-if00 \
+  write-flash 0 ~/LocalDeck-backup/localdeck-stock-<date>.bin
 ```
 
-Run `./install.sh` again after pulling updates.
+Stop the app first (`systemctl --user disable --now localdeck`) so it isn't holding the port.
 
-### 5. In game
+### Building the firmware yourself
+
+The installer flashes the ready-built image in `firmware/prebuilt/`. To change the firmware, install
+[PlatformIO](https://platformio.org/) and run `firmware/build-prebuilt.sh` (or `pio run -e localdeck -t upload`
+inside `firmware/` to flash straight from source).
+
+### First run in game
 
 1. Start WoW. Within a few seconds the deck plays its rainbow sweep: the app is connected.
 2. Log in. The **LocalDeck** bar appears (drag it by the blue strip on top).
@@ -265,12 +254,13 @@ Opening the serial port resets the ESP32-C3, so the deck replays its boot sweep 
 
 ```
 firmware/              PlatformIO project (ESP32-C3, Arduino, Adafruit NeoPixel)
+firmware/prebuilt/     ready-built image flashed by install.sh (+ build-prebuilt.sh to rebuild it)
 app/localdeck.py       companion app: keys -> virtual keyboard, lights, cooldowns, keycap requests
 app/deckprint.py       keycap PDF maker (also works on its own: deckprint.py --size 14)
 app/localdeck.example.toml
 app/localdeck.service  systemd user service
 addon/LocalDeck/       the WoW addon
-install.sh
+install.sh             the installer
 LICENSE
 ```
 
