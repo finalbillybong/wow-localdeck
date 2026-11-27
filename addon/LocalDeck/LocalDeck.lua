@@ -796,7 +796,7 @@ local function CreateLightsPanel()
 
     -- per-key colours
     local kh = p:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    kh:SetPoint("TOPLEFT", blip.sub, "BOTTOMLEFT", -28, -20); kh:SetText("Key colours (" .. (UnitName("player") or "this character") .. ")")
+    kh:SetPoint("TOPLEFT", blip.sub, "BOTTOMLEFT", -28, -20); kh:SetText("Key colours (this character)")
     local grid = KeyColourGrid(p)
     grid:SetPoint("TOPLEFT", kh, "BOTTOMLEFT", 4, -10)
     local gt = p:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
