@@ -15,7 +15,9 @@ with **cooldown lights** — on Linux, without Home Assistant.
 > (back it up first — see below). Every deck key press is one ordinary key press in the game:
 > no automation, no screen reading.
 
-<!-- Screenshots: docs/settings.png, docs/lights.png, docs/bar.png, docs/deck.jpg -->
+<p align="center">
+  <img src="docs/bar.png" width="400" alt="The LocalDeck bar in game: a 6x4 grid of spell icons laid out like the deck">
+</p>
 
 ---
 
@@ -153,6 +155,8 @@ Open the settings with **`/ld`**, from **Options → AddOns → LocalDeck**, or 
 
 ### LocalDeck (main page)
 
+<img src="docs/settings.png" width="600" alt="LocalDeck main settings page">
+
 - **Show bar**: hide the bar once it's set up — the deck keys keep working.
 - **Lock position**, **Show empty slots**, **Bar scale**, **Reset position**, **Clear all slots**.
 - **Combat log for deck lights**: lets the app see which casts really happened, including ones from your keyboard.
@@ -160,7 +164,11 @@ Open the settings with **`/ld`**, from **Options → AddOns → LocalDeck**, or 
   `~/Documents/LocalDeck/keycaps-<character>.pdf` (A4, 300 dpi, with cut marks and a 50 mm ruler to check
   the print scale) and opens it.
 
+  <img src="docs/keycaps.png" width="480" alt="Part of a printed keycap sheet: spell icons in a 6x4 grid with cut marks and a 50 mm ruler">
+
 ### Deck lights
+
+<img src="docs/lights.png" width="600" alt="Deck lights settings page with light styles, sliders and the per-key colour grid">
 
 | Setting | Options |
 |---|---|
