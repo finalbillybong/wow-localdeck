@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: LocalDeck
+## Notes: 6x4 action bar bound to the LocalDeck keypad (Ctrl+Alt+Shift combos). Exports layout for printing keycaps.
+## Author: finalbillybong
+## Version: 0.7.0
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+## AddonCompartmentFunc: LocalDeck_OnAddonCompartmentClick
+## SavedVariables: LocalDeckDB
+## SavedVariablesPerCharacter: LocalDeckCharDB
+
+LocalDeck.lua

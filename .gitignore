@@ -1,0 +1,10 @@
+# never commit: the stock firmware backup can contain Wi-Fi credentials
+firmware-backup/
+*.bin
+*.sha256
+# generated
+*.pdf
+firmware/.pio/
+firmware/.vscode/
+__pycache__/
+*.pyc

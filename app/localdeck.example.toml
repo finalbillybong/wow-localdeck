@@ -1,0 +1,43 @@
+# LocalDeck companion config  (~/.config/localdeck/localdeck.toml)
+# Restart after editing:  systemctl --user restart localdeck
+# Layout is PHYSICAL: first row = top row of the deck, left to right.
+
+[wow]
+# The WoW game-flavour folder, e.g.
+#   ~/Games/battlenet/drive_c/Program Files (x86)/World of Warcraft/_classic_era_
+# Leave it commented out to find it automatically (looks for the LocalDeck addon).
+# folder = ""
+
+[deck]
+serial = "auto"            # "auto" finds the deck; or a /dev/serial/by-id/... path
+
+# What each deck key sends. Ctrl+Alt+Shift combos: Wine/WoW handle them,
+# KDE has no shortcuts on them, and nobody presses them by accident.
+keys = [
+  ["CTRL+ALT+SHIFT+F1", "CTRL+ALT+SHIFT+F2", "CTRL+ALT+SHIFT+F3", "CTRL+ALT+SHIFT+F4",  "CTRL+ALT+SHIFT+F5",     "CTRL+ALT+SHIFT+F6"],
+  ["CTRL+ALT+SHIFT+F7", "CTRL+ALT+SHIFT+F8", "CTRL+ALT+SHIFT+F9", "CTRL+ALT+SHIFT+F10", "CTRL+ALT+SHIFT+F11",    "CTRL+ALT+SHIFT+F12"],
+  ["CTRL+ALT+SHIFT+1",  "CTRL+ALT+SHIFT+2",  "CTRL+ALT+SHIFT+3",  "CTRL+ALT+SHIFT+4",   "CTRL+ALT+SHIFT+5",      "CTRL+ALT+SHIFT+6"],
+  ["CTRL+ALT+SHIFT+7",  "CTRL+ALT+SHIFT+8",  "CTRL+ALT+SHIFT+9",  "CTRL+ALT+SHIFT+0",   "CTRL+ALT+SHIFT+MINUS",  "CTRL+ALT+SHIFT+EQUAL"],
+]
+
+[lights]
+# Defaults for the deck lights. Anything you set in WoW (LocalDeck settings > Deck lights)
+# takes priority over these.
+brightness = 90             # 10-160 (the firmware caps it for USB power)
+cooling = "rainbow"         # while on cooldown: "rainbow", "pulse", "blink", "dim" or "off"
+cooling_speed_ms = 1500     # rainbow / pulse / blink cycle time
+ready = "icon"              # when ready: "icon" (colour from the spell icon), "fixed" (ready_colour) or "off"
+ready_colour = "00ff00"
+ready_flash = "ffffff"      # flash colour when a cooldown finishes, or "off"
+no_cooldown = "dim"         # spells without a cooldown: "dim", "full" or "off"
+no_cooldown_dim = 0.35      # ...and how dim "dim" is
+empty = "000000"            # keys with nothing on the WoW bar
+warn_secs = 0               # blink fast for the last N seconds of a cooldown (0 = off)
+press_blip = true           # white blip on every key press (done on the deck itself)
+confirm_wait_s = 8          # a deck press with no matching cast in WoW's combat log by then = it failed
+
+# The spell on each key and its cooldown come from the LocalDeck WoW addon (saved on
+# /reload or logout), falling back to Wowhead. Force a cooldown (seconds) by spell name:
+[cooldown_override]
+# "Lay on Hands" = 3600
+# "Divine Shield" = 300

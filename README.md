@@ -1,0 +1,266 @@
+# wow-localdeck
+
+Turn a **LocalBytes LocalDeck** (24-key ESP32-C3 macro pad) into a **World of Warcraft keypad**
+with **cooldown lights** — on Linux, without Home Assistant.
+
+- Drag spells, items or macros onto a 6×4 in-game bar that mirrors the deck. Each deck key casts what's on its slot.
+- Every key lights up in its spell's colour, goes **rainbow while on cooldown**, and flashes when it's ready again.
+- Cooldowns come from the game itself (talents and patches included), and casts are confirmed through
+  WoW's combat log, so a failed cast (out of range, no mana) doesn't light the key.
+- Everything is set up from an in-game settings page — light styles, per-key colours, keycap printing.
+- **Print keycaps**: one button makes an A4 PDF of your bar's icons, sized for your keycaps.
+- The PC app sleeps until WoW starts and lets the deck go dark when you quit.
+
+> Not affiliated with LocalBytes or Blizzard. This replaces the deck's stock firmware
+> (back it up first — see below). Every deck key press is one ordinary key press in the game:
+> no automation, no screen reading.
+
+<!-- Screenshots: docs/settings.png, docs/lights.png, docs/bar.png, docs/deck.jpg -->
+
+---
+
+## How it works
+
+```
+ LocalDeck (custom firmware)          PC: localdeck.py (systemd user service)           WoW: LocalDeck addon
+ ┌──────────────────────┐  USB serial ┌───────────────────────────────────────┐  key     ┌──────────────────────┐
+ │ 24 keys  ──"P 7"────────────────▶ │ deck key 7 ─▶ virtual keyboard sends   │ combo   │ 6×4 secure action bar│
+ │ 24 RGB LEDs ◀─"L 7 rainbow 1500"── │ Ctrl+Alt+Shift+F7 (uinput)             │ ──────▶ │ ALT-CTRL-SHIFT-F7 ─▶ │
+ └──────────────────────┘             │                                       │          │ casts slot 7          │
+                                      │ reads the addon's SavedVariables      │ ◀─────── │ saves layout, light  │
+                                      │ (layout, cooldowns, light settings)   │ on /reload settings, cooldowns │
+                                      │ tails Logs/WoWCombatLog*.txt          │ ◀─────── │ turns on combat log  │
+                                      └───────────────────────────────────────┘          └──────────────────────┘
+```
+
+- **Firmware** (`firmware/`): scans the key matrix and drives the LEDs. It speaks a tiny line protocol over
+  the ESP32-C3's built-in USB serial — no Wi-Fi, no Bluetooth. The C3 can't act as a USB keyboard, which is why
+  the PC app exists.
+- **Companion app** (`app/localdeck.py`): turns deck presses into **Ctrl+Alt+Shift + F1–F12 / 1–0, -, =**
+  through a virtual keyboard, so the deck never duplicates a key on your real keyboard. It runs the light
+  timers and handles keycap printing.
+- **Addon** (`addon/LocalDeck`): the 6×4 bar, bound to those combos with override bindings, plus all the
+  settings. Addons can't talk to other programs, so the addon passes things to the app through its
+  SavedVariables file (which WoW writes on `/reload` and logout) — that's why some buttons do a quick reload.
+
+### Deck key numbering
+
+Keys are numbered left to right, top to bottom, and sent as:
+
+| Deck row | Keys 1–6 send (with Ctrl+Alt+Shift) |
+|---|---|
+| Top    | F1 F2 F3 F4 F5 F6 |
+| 2nd    | F7 F8 F9 F10 F11 F12 |
+| 3rd    | 1 2 3 4 5 6 |
+| Bottom | 7 8 9 0 - = |
+
+(F13–F24 would be the obvious choice, but they don't reach WoW under Wine/Proton on Wayland.)
+
+---
+
+## Requirements
+
+- A LocalBytes LocalDeck (ESP32-C3 version) and a USB-C data cable.
+- Linux. Built on Fedora with KDE Plasma (Wayland); WoW via Battle.net under Proton/Wine. Anything with
+  systemd should work.
+- Python 3.11+ with **pyserial**, **python-evdev** and **Pillow**.
+- [PlatformIO](https://platformio.org/) to build and flash the firmware (once).
+- WoW: built and tested on a Classic-era client. For another game version, change `## Interface:` in
+  `addon/LocalDeck/LocalDeck.toc` to your client's number (in game: `/dump select(4, GetBuildInfo())`).
+
+---
+
+## Setup
+
+### 1. Permissions
+
+```bash
+sudo usermod -aG dialout $USER          # the deck's USB serial port
+```
+
+The app also needs to write to `/dev/uinput` to send key presses. Many desktops already allow this
+for the logged-in user (`ls -l /dev/uinput` shows a `+`, or `getfacl /dev/uinput` lists you). If not:
+
+```bash
+echo 'KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"' \
+  | sudo tee /etc/udev/rules.d/60-localdeck-uinput.rules
+sudo udevadm control --reload && sudo udevadm trigger
+```
+
+Log out and back in afterwards.
+
+### 2. Back up the stock firmware
+
+The custom firmware replaces LocalBytes' ESPHome firmware. Keep a full copy so you can go back:
+
+```bash
+pip install esptool            # or: pipx install esptool
+esptool --chip esp32c3 --port /dev/ttyACM0 read-flash 0 0x400000 localdeck-stock.bin
+```
+
+> ⚠️ The backup contains your Wi-Fi name and password if the deck was ever set up on Wi-Fi.
+> Keep it private — don't commit or share it.
+
+To restore it later: `esptool --chip esp32c3 --port /dev/ttyACM0 write-flash 0 localdeck-stock.bin`
+
+### 3. Flash the LocalDeck firmware
+
+```bash
+pip install platformio         # or: pipx install platformio
+cd firmware
+pio run -e localdeck -t upload
+```
+
+The deck plays a rainbow sweep across the keys when the new firmware boots, then goes dark until the app
+connects.
+
+### 4. Install the app and the addon
+
+```bash
+./install.sh
+```
+
+This:
+
+- copies the app to `~/.local/share/localdeck/`;
+- creates `~/.config/localdeck/localdeck.toml` (your existing one is kept);
+- installs and starts the `localdeck` systemd user service;
+- copies the addon into WoW's `Interface/AddOns/`.
+
+It finds World of Warcraft in the usual Wine, Proton, Lutris and Steam places. If it can't, or you have
+several installs, pass the game-flavour folder:
+
+```bash
+./install.sh "$HOME/Games/battlenet/drive_c/Program Files (x86)/World of Warcraft/_classic_era_"
+```
+
+Run `./install.sh` again after pulling updates.
+
+### 5. In game
+
+1. Start WoW. Within a few seconds the deck plays its rainbow sweep: the app is connected.
+2. Log in. The **LocalDeck** bar appears (drag it by the blue strip on top).
+3. **Drag spells, items or macros onto the bar.** Shift+drag takes them off. Clicking the bar never casts —
+   only the deck does.
+4. Type **`/reload`** so the layout is saved. The deck lights up to match.
+5. Press a deck key: the spell casts and, if it has a cooldown, the key goes rainbow until it's ready.
+
+Open the settings with **`/ld`**, from **Options → AddOns → LocalDeck**, or from the addons button by the minimap.
+
+---
+
+## Settings
+
+### LocalDeck (main page)
+
+- **Show bar**: hide the bar once it's set up — the deck keys keep working.
+- **Lock position**, **Show empty slots**, **Bar scale**, **Reset position**, **Clear all slots**.
+- **Combat log for deck lights**: lets the app see which casts really happened, including ones from your keyboard.
+- **Keycaps**: set the **icon size** in mm and press **Print keycaps**. The app makes
+  `~/Documents/LocalDeck/keycaps-<character>.pdf` (A4, 300 dpi, with cut marks and a 50 mm ruler to check
+  the print scale) and opens it.
+
+### Deck lights
+
+| Setting | Options |
+|---|---|
+| While on cooldown | Rainbow · Pulse · Blink · Dim · Off |
+| Cooldown effect speed | 0.3 – 5 s |
+| When ready | Spell colour · One colour (pick it) · Off |
+| No-cooldown spells | Dim · Full · Off |
+| Empty keys | Off · Dim white |
+| Flash when ready | on/off + colour |
+| Blip on key press | on/off |
+| Brightness | 10 – 160 |
+| Almost-ready warning | fast blink for the last 1–15 s of a cooldown |
+| Key colours | per key: left click to pick a colour, right click for automatic |
+
+Press **Apply to deck** after changing anything (it's a quick `/reload`, because that's when WoW hands
+the settings to the app).
+
+The automatic colour is the strongest colour in the spell's icon (the icon's frame is ignored). Many
+icons share a palette — most Paladin spells are gold — so set your own colours where it helps.
+
+---
+
+## How cooldowns are worked out
+
+For each key, the first of these that exists wins:
+
+1. `[cooldown_override]` in `localdeck.toml` (by spell name);
+2. the cooldown the game actually ran the last time you cast it (talents, gear and patches included);
+3. the game's own base cooldown for the spell;
+4. Wowhead's tooltip for the spell or item.
+
+When you press a deck key the key lights straight away. If the combat log is on, the app then waits for the
+cast to appear in it: a cast that never shows up (out of range, interrupted, no mana) puts the light back.
+WoW writes the combat log in batches — sometimes 30–60 s apart — so a failed cast can stay lit until the
+next batch. Casts from your keyboard or other bars light the deck key too.
+
+---
+
+## Configuration file
+
+`~/.config/localdeck/localdeck.toml` — see [`app/localdeck.example.toml`](app/localdeck.example.toml).
+Restart the app after editing it: `systemctl --user restart localdeck`.
+
+- `[wow] folder`: set this if WoW isn't found automatically.
+- `[deck] serial`: `"auto"`, or a `/dev/serial/by-id/...` path.
+- `[deck] keys`: what each deck key sends (if you change these, change `KEYS`/`MOD` in the addon too).
+- `[lights]`: defaults for everything on the Deck lights page.
+- `[cooldown_override]`: force a cooldown in seconds by spell name.
+
+---
+
+## Troubleshooting
+
+Watch what the app is doing:
+
+```bash
+journalctl --user -u localdeck -f
+```
+
+| Problem | Try |
+|---|---|
+| Deck stays dark with WoW running | The log should say `WoW started - waking up` and `Deck connected: firmware 1.2`. If it says `Deck not available`, check the cable and the dialout group. |
+| `WoW folder: NOT FOUND` in the log | Set `[wow] folder` in `localdeck.toml`. |
+| Keys light up but nothing casts | The app log should show `row 1 key 1 -> CTRL+ALT+SHIFT+F1 down` for each press. If it does, check nothing else on your desktop uses Ctrl+Alt+Shift combos. |
+| Lights don't match the bar | `/reload` — the app only sees the bar when WoW saves it. |
+| A cooldown is wrong | Cast the spell once and `/reload`; or add it to `[cooldown_override]`. |
+| Key icon missing on the keycap sheet | Wowhead doesn't know every spell (new or client-specific ones). |
+
+---
+
+## Serial protocol
+
+One line per message, 115200 baud. Keys are numbered 1–24 from the top left.
+
+| Direction | Message | Meaning |
+|---|---|---|
+| deck → PC | `LD HELLO <version>` | on boot and in reply to `?` |
+| deck → PC | `P <n>` / `R <n>` | key pressed / released |
+| PC → deck | `?` | asks for `LD HELLO` |
+| PC → deck | `L <n\|*> off` | light off |
+| PC → deck | `L <n\|*> solid <rrggbb>` | steady colour |
+| PC → deck | `L <n\|*> pulse <rrggbb> <ms>` | breathing |
+| PC → deck | `L <n\|*> blink <rrggbb> <ms>` | on/off |
+| PC → deck | `L <n\|*> rainbow <ms>` | colour cycle |
+| PC → deck | `L <n\|*> flash <rrggbb> <ms>` | one-shot fade over the current effect |
+| PC → deck | `B <0-255>` | brightness (capped at 160 for USB power) |
+| PC → deck | `K <0\|1>` | white blip on key press |
+
+Opening the serial port resets the ESP32-C3, so the deck replays its boot sweep each time the app connects.
+
+---
+
+## Repository layout
+
+```
+firmware/              PlatformIO project (ESP32-C3, Arduino, Adafruit NeoPixel)
+app/localdeck.py       companion app: keys -> virtual keyboard, lights, cooldowns, keycap requests
+app/deckprint.py       keycap PDF maker (also works on its own: deckprint.py --size 14)
+app/localdeck.example.toml
+app/localdeck.service  systemd user service
+addon/LocalDeck/       the WoW addon
+install.sh
+```
