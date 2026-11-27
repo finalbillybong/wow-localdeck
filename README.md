@@ -1,7 +1,7 @@
 # wow-localdeck
 
 Turn a **LocalBytes LocalDeck** (24-key ESP32-C3 macro pad) into a **World of Warcraft keypad**
-with **cooldown lights** — on Linux, without Home Assistant.
+with **cooldown lights** on Linux.
 
 - Drag spells, items or macros onto a 6×4 in-game bar that mirrors the deck. Each deck key casts what's on its slot.
 - Every key lights up in its spell's colour, goes **rainbow while on cooldown**, and flashes when it's ready again.
