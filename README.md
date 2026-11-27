@@ -263,4 +263,11 @@ app/localdeck.example.toml
 app/localdeck.service  systemd user service
 addon/LocalDeck/       the WoW addon
 install.sh
+LICENSE
 ```
+
+---
+
+## Licence
+
+[MIT](LICENSE). World of Warcraft is a trademark of Blizzard Entertainment; LocalDeck is a product of LocalBytes. Spell icons in printed keycap sheets are downloaded from Wowhead for your own use and are not part of this project.
