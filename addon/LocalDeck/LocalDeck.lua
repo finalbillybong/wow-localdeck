@@ -1,5 +1,5 @@
 -- LocalDeck: a 6x4 action bar bound to the LocalDeck keypad.
--- Deck keys arrive as ALT-CTRL-SHIFT + F1..F12 / 1..0 - =  (sent by the PC companion app).
+-- Deck keys arrive as ALT-CTRL-SHIFT + F1..F12 (] instead of F4) / 1..0 - =  (sent by the PC companion app).
 -- Drag spells, items or macros onto the bar. Shift+drag to take them off.
 -- Layout is saved per character (LocalDeckCharDB) and read by the PC tool for printing keycaps.
 
@@ -7,7 +7,7 @@ local ADDON = ...
 local ROWS, COLS = 4, 6
 local MOD = "ALT-CTRL-SHIFT-"
 local KEYS = {
-    "F1", "F2", "F3", "F4", "F5", "F6",
+    "F1", "F2", "F3", "]", "F5", "F6",   -- not F4: Alt+F4 quits WoW
     "F7", "F8", "F9", "F10", "F11", "F12",
     "1", "2", "3", "4", "5", "6",
     "7", "8", "9", "0", "-", "=",
@@ -18,6 +18,16 @@ local buttons = {}
 local pendingCombat = false
 
 ---------------------------------------------------------------- API compatibility
+-- Newer clients hand addons "secret" values for some cooldown/usable info: they can be passed
+-- to the game's own widgets but not compared or added. Check before touching one.
+local function Secret(...)
+    if not issecretvalue then return false end
+    for i = 1, select("#", ...) do
+        if issecretvalue((select(i, ...))) then return true end
+    end
+    return false
+end
+
 local function SpellInfo(id)
     if C_Spell and C_Spell.GetSpellInfo then
         local i = C_Spell.GetSpellInfo(id)
@@ -43,7 +53,7 @@ local function SpellBaseCooldown(id)
     local f = (C_Spell and C_Spell.GetSpellBaseCooldown) or GetSpellBaseCooldown
     if not f then return end
     local ok, ms = pcall(f, id)
-    if ok and type(ms) == "number" then return math.floor(ms / 1000 + 0.5) end
+    if ok and not Secret(ms) and type(ms) == "number" then return math.floor(ms / 1000 + 0.5) end
 end
 
 local function SpellUsable(spell)
@@ -201,7 +211,10 @@ local function UpdateCooldown(b)
         if slot.kind == "spell" then start, dur = SpellCooldown(slot.name or slot.id)
         elseif slot.kind == "item" then start, dur = ItemCooldown(slot.id) end
     end
-    if start and dur and dur > 1.5 then
+    if Secret(start, dur) then
+        -- can't read it, but the cooldown swipe can still show it
+        if not pcall(b.cd.SetCooldown, b.cd, start, dur) then b.cd:Clear() end
+    elseif start and dur and dur > 1.5 then
         b.cd:SetCooldown(start, dur)
     else
         b.cd:Clear()
@@ -221,7 +234,7 @@ local function RecordCast(spellID)
             elseif slot.kind == "item" and (slot.useSpellId == spellID or (castName and slot.useSpell == castName)) then
                 start, dur = ItemCooldown(slot.id)
             end
-            if start then
+            if start and not Secret(start, dur) then
                 slot.seenCd = (dur and dur > 1.5) and math.floor(dur + 0.5) or 0
             end
         end
@@ -232,7 +245,9 @@ local function UpdateUsable(b)
     local slot = LocalDeckCharDB.slots[b.index]
     if slot and slot.kind == "spell" then
         local usable, noMana = SpellUsable(slot.name or slot.id)
-        if usable then b.icon:SetVertexColor(1, 1, 1)
+        if Secret(usable, noMana) then
+            b.icon:SetVertexColor(1, 1, 1)
+        elseif usable then b.icon:SetVertexColor(1, 1, 1)
         elseif noMana then b.icon:SetVertexColor(0.4, 0.4, 1)
         else b.icon:SetVertexColor(0.4, 0.4, 0.4) end
     else
@@ -621,7 +636,7 @@ local function CreatePanel()
     local keys = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     keys:SetPoint("TOPLEFT", pt, "BOTTOMLEFT", 0, -18)
     keys:SetWidth(560); keys:SetJustifyH("LEFT")
-    keys:SetText("Deck keys arrive as Alt+Ctrl+Shift + F1-F12 (top two rows) and 1-0, -, = (bottom two rows), "
+    keys:SetText("Deck keys arrive as Alt+Ctrl+Shift + F1-F12 (top two rows, with ] in place of F4) and 1-0, -, = (bottom two rows), "
         .. "sent by the LocalDeck companion app on your PC.")
 
     panel:SetScript("OnShow", function() for _, w in ipairs(widgets) do w.Refresh() end end)

@@ -14,7 +14,7 @@ serial = "auto"            # "auto" finds the deck; or a /dev/serial/by-id/... p
 # What each deck key sends. Ctrl+Alt+Shift combos: Wine/WoW handle them,
 # KDE has no shortcuts on them, and nobody presses them by accident.
 keys = [
-  ["CTRL+ALT+SHIFT+F1", "CTRL+ALT+SHIFT+F2", "CTRL+ALT+SHIFT+F3", "CTRL+ALT+SHIFT+F4",  "CTRL+ALT+SHIFT+F5",     "CTRL+ALT+SHIFT+F6"],
+  ["CTRL+ALT+SHIFT+F1", "CTRL+ALT+SHIFT+F2", "CTRL+ALT+SHIFT+F3", "CTRL+ALT+SHIFT+RIGHTBRACE",  "CTRL+ALT+SHIFT+F5",     "CTRL+ALT+SHIFT+F6"],
   ["CTRL+ALT+SHIFT+F7", "CTRL+ALT+SHIFT+F8", "CTRL+ALT+SHIFT+F9", "CTRL+ALT+SHIFT+F10", "CTRL+ALT+SHIFT+F11",    "CTRL+ALT+SHIFT+F12"],
   ["CTRL+ALT+SHIFT+1",  "CTRL+ALT+SHIFT+2",  "CTRL+ALT+SHIFT+3",  "CTRL+ALT+SHIFT+4",   "CTRL+ALT+SHIFT+5",      "CTRL+ALT+SHIFT+6"],
   ["CTRL+ALT+SHIFT+7",  "CTRL+ALT+SHIFT+8",  "CTRL+ALT+SHIFT+9",  "CTRL+ALT+SHIFT+0",   "CTRL+ALT+SHIFT+MINUS",  "CTRL+ALT+SHIFT+EQUAL"],

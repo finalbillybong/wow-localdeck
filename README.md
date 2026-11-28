@@ -53,12 +53,13 @@ Keys are numbered left to right, top to bottom, and sent as:
 
 | Deck row | Keys 1–6 send (with Ctrl+Alt+Shift) |
 |---|---|
-| Top    | F1 F2 F3 F4 F5 F6 |
+| Top    | F1 F2 F3 ] F5 F6 |
 | 2nd    | F7 F8 F9 F10 F11 F12 |
 | 3rd    | 1 2 3 4 5 6 |
 | Bottom | 7 8 9 0 - = |
 
-(F13–F24 would be the obvious choice, but they don't reach WoW under Wine/Proton on Wayland.)
+(F13–F24 would be the obvious choice, but they don't reach WoW under Wine/Proton on Wayland. Key 4 sends `]`
+instead of F4 because Ctrl+Alt+Shift+F4 contains Alt+F4, which closes WoW.)
 
 ---
 
