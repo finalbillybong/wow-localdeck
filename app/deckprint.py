@@ -115,6 +115,24 @@ def lua_tables(text):
 
 
 # ------------------------------------------------------------ icons
+def icon_name(kind, sid, file_id=None):
+    """Wowhead's icon name for a spell/item. Spells new to this client aren't in Wowhead's
+    Classic database, so fall back to the icon's file ID as saved by the addon."""
+    try:
+        url = f"https://nether.wowhead.com/classic/tooltip/{kind}/{sid}"
+        return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=15))["icon"]
+    except Exception:
+        if not isinstance(file_id, int):
+            raise
+    # wowhead.com/icon=<file id> redirects to /icon=<file id>/<icon-name>
+    with urllib.request.urlopen(urllib.request.Request(f"https://www.wowhead.com/icon={file_id}", headers=UA),
+                                timeout=15) as r:
+        m = re.search(r"/icon=\d+/([a-z0-9-]+)", r.geturl())
+    if not m:
+        raise ValueError(f"icon {file_id} not found on Wowhead")
+    return m.group(1).replace("-", "_")
+
+
 def icon_image(slot):
     kind, sid = slot.get("kind"), slot.get("id")
     if kind not in ("spell", "item"):
@@ -122,10 +140,9 @@ def icon_image(slot):
     CACHE.mkdir(exist_ok=True)
     path = CACHE / f"{kind}-{sid}.jpg"
     if not path.exists():
-        url = f"https://nether.wowhead.com/classic/tooltip/{kind}/{sid}"
         try:
-            info = json.load(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=15))
-            img = f"https://wow.zamimg.com/images/wow/icons/large/{info['icon']}.jpg"
+            name = icon_name(kind, sid, slot.get("icon"))
+            img = f"https://wow.zamimg.com/images/wow/icons/large/{name}.jpg"
             path.write_bytes(urllib.request.urlopen(urllib.request.Request(img, headers=UA), timeout=15).read())
         except Exception as e:
             print(f"  ! no icon for {slot.get('name')} ({kind} {sid}): {e}")
